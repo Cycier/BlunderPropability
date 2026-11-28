@@ -1,7 +1,5 @@
 # for csvs
 import csv
-# for saving the Stockfish settings
-import json
 # for calculating log time
 import math
 from pathlib import Path
@@ -12,8 +10,8 @@ import chess.engine
 
 # This script lives in "Python Scripts", one folder below the project folder.
 PROJECT_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = PROJECT_DIR / "data/results"
-OUTPUT_DIR = PROJECT_DIR / "data/position_dataset"
+DATA_DIR = PROJECT_DIR / "data/9kGames"
+OUTPUT_DIR = PROJECT_DIR / "data/600kMovesDataBasis"
 PGN_FILES = ["games_1m.pgn", "games_5m.pgn", "games_10m.pgn"]
 STOCKFISH_PATH = PROJECT_DIR / "stockfish/stockfish-linux-x86-64-universal"
 ENGINE_NODES = 100_000             # Work limit per search, not a fixed depth.
@@ -731,21 +729,13 @@ def process_pgn(pgn_path, csv_path, engine):
 
     print(f"Finished {csv_path.name}", flush=True)
 
-# context for buncha bull that chatgpt made sense for recordkeeping
+# 7. Analyze the three PGNs, one after another, with one local engine.
 def run():
     OUTPUT_DIR.mkdir(parents=True, exist_ok=False)
     with chess.engine.SimpleEngine.popen_uci(str(STOCKFISH_PATH)) as engine:
         engine.configure({"Threads": THREADS, "Hash": HASH_MB, "SyzygyPath": ""})
         print(f"Using {engine.id['name']}", flush=True)
-        protocol = {"engine": engine.id, "engine_path": str(STOCKFISH_PATH),
-                    "python_chess_version": chess.__version__, "nodes_per_search": ENGINE_NODES,
-                    "threads": THREADS, "hash_mb": HASH_MB, "multipv": 1, "tablebases": False,
-                    "fresh_search_state": True, "score": "Last unbounded score/PV; total search nodes recorded",
-                    "target": f"Strictly >{BLUNDER_CP}cp loss, or missed winning mate/new losing mate",
-                    "mate_distance_changes": "Ignored; inconsistent losing-mate searches stay unclassified",
-                    "predictor_columns": PREDICTOR_COLUMNS, "target_columns": TARGET_COLUMNS}
-        with (OUTPUT_DIR / "engine_protocol.json").open("x", encoding="utf-8") as output:
-            json.dump(protocol, output, indent=2)
+        print(f"Nodes/search: {ENGINE_NODES:,}; threads: {THREADS}; hash: {HASH_MB} MiB", flush=True)
         for filename in PGN_FILES:
             pgn_path = DATA_DIR / filename
             csv_path = OUTPUT_DIR / (pgn_path.stem + ".csv")

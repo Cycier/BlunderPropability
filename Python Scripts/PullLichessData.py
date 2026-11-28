@@ -2,8 +2,6 @@
 import csv
 # Provides in-memory text and binary streams.
 import io
-# Provides tools for writing JSON files.
-import json
 # Provides reproducible random sampling.
 import random
 # Provides timing functions for progress reporting.
@@ -27,7 +25,8 @@ MAX_GAMES = 1000000           # 10m took 20 Minutes, limit to 1 million, we only
 # Makes random sampling reproducible between runs.
 SEED = 2026
 # Sets the folder where output files will be saved.
-OUTPUT_DIR = Path("data/results")
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+OUTPUT_DIR = PROJECT_DIR / "data/90kGames"
 # Uses a download unless a local archive path is provided.
 LOCAL_ARCHIVE = None         # Or Path("lichess_db_standard_rated_2026-10.pgn.zst")
 
@@ -231,67 +230,43 @@ def save_games(samples):
 
 # 7. Open the compressed archive and run the steps above
 def run():
-    # A new folder prevents accidentally overwriting an earlier dataset.
+    # Refuse an existing output folder so earlier PGNs are never overwritten.
     OUTPUT_DIR.mkdir(parents=True, exist_ok=False)
-# stores data about the data collection process
-    summary = {"status": "started", "source": SOURCE_URL, "month": MONTH,
-               "seed": SEED, "games_per_control": GAMES_PER_CONTROL,
-               "pool_size": POOL_SIZE, "max_games": MAX_GAMES,
-               "source_checksum_checked_by_script": False,
-               "local_archive": str(LOCAL_ARCHIVE) if LOCAL_ARCHIVE else None}
-# response holds http respon from the server, source will hold the data stream
     response = None
     source = None
-# try to execute code that may raise an error e.g. failed download, expect and finally handle this exception
+
     try:
-# if a local archive doesnt exist, we download
+        # Use either the online archive or an already downloaded .pgn.zst file.
         if LOCAL_ARCHIVE is None:
-# source url is the archive url, stream downloads progessively instead of everything at once, max timeout is 30s for connection and 120 for incoming data, accept-encoding identity means we want the raw data, not compressed
             response = requests.get(SOURCE_URL, stream=True, timeout=(30, 120),
                                     headers={"Accept-Encoding": "identity"})
-# checks whether the http request failed
             response.raise_for_status()
             source = response.raw
-# otherwise we use the local archive r=read, b=binary mode. important because because .zst contains binary data and we dont want python to try to decode it as text
         else:
             source = LOCAL_ARCHIVE.open("rb")
-# decompresses: zstandard.ZstdDecompressor() creates a decompressor object, .stream_reader(source) creates a stream reader that reads from the source and decompresses it on the fly
-# read_across_frames=True allows reading continuously across multiple compressed frames if the archive contains them.
+
+        # Decompress the stream and sample games without loading the whole month.
         with zstandard.ZstdDecompressor().stream_reader(source, read_across_frames=True) as reader:
-# convert bytes into strings using UTF-8 encoding; .zst->bytes->readable pgn text (with compressor and then IO wrapper)
             with io.TextIOWrapper(reader, encoding="utf-8") as text:
-# samples games
                 samples, eligible, scanned, reached_end = sample_games(text)
-                # A full remote read must match the server's advertised size.
                 if reached_end and response is not None:
                     expected_size = response.headers.get("Content-Length")
                     if expected_size and source.tell() != int(expected_size):
-                        raise ValueError("Download ended early. Run again in a new output folder.")
-# other function called from step 6 to check the sampled games, returns samples and their totals numbers in the previously defined dictionaries
+                        raise ValueError("Download ended early. Use a new output folder and retry.")
+
         counts, rejected = save_games(samples)
-# check if target was reached for each time control, else print a message
-        enough_games = all(count == GAMES_PER_CONTROL for count in counts.values())
-# for bookeeping check collection status
-        status = "whole_source_sample" if reached_end and enough_games else "pilot_or_incomplete"
-# update previously defined summary dictionary with results of run
-        summary.update(status=status, games_scanned=scanned, eligible_seen=eligible,
-                       reached_end=reached_end, saved=counts, rejected_in_sample=rejected)
-        if not enough_games:
-            print("Not enough valid games. Increase the pool size or pilot scan limit and rerun.")
-# handle errors: most ordinary exceptions and manual interruption (cntrl+c)
-    except (Exception, KeyboardInterrupt) as error:
-        summary.update(status="failed", error=str(error))
-        raise
-# always executed when executions leaves the try/except block, regardless of result, closes source and http response if exist
+        print(f"Scanned {scanned:,} games. Saved: {counts}")
+        print(f"Rejected during final checks: {rejected}")
+        if not all(count == GAMES_PER_CONTROL for count in counts.values()):
+            print("Not enough valid games: increase the pool size or scan limit.")
+        print(f"Finished. PGNs and game metadata are in {OUTPUT_DIR}")
+        return counts
     finally:
+        # Close the local file or HTTP connection even if reading fails.
         if source is not None:
             source.close()
         if response is not None:
             response.close()
-# converts the dictionary of the summary into a json
-        (OUTPUT_DIR / "collection_summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-    print(f"Finished: {summary['status']}. Files are in {OUTPUT_DIR}")
-    return summary
 
 # execute the script if it is run as the main program, not when imported as a module
 if __name__ == "__main__":
