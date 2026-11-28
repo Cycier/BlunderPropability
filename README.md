@@ -134,9 +134,9 @@ The main feature comparisons are:
 
 These selected lists are unchanged from the completed run. They do not include every raw feature. Aggregate material and queen counts do not preserve every detail of the omitted piece composition; the exclusions are a modelling choice.
 
-M1–M3 are compared with ridge logistic regression at fixed **C = 1**. The wider model comparison uses M3: constant training-frequency baseline, logistic regression penalties, neural networks, random forest, histogram gradient boosting and CatBoost. Median imputation, missingness indicators and scaling are fitted inside each fitting fold for the models that need them. Tree models handle missing values directly.
+M1–M3 are compared with ridge logistic regression at fixed **C = 1**. The wider model comparison uses M3: constant training-frequency baseline, logistic regression penalties, neural networks, random forest and histogram gradient boosting. Median imputation, missingness indicators and scaling are fitted inside each fitting fold for the models that need them. Tree models handle missing values directly.
 
-The procedure keeps **five game-grouped CV folds**, seed **72**, estimator/sampler seeds **42**, and the original full search budgets: **30 trials** for each of three logistic studies, random forest, histogram boosting and CatBoost; **20 neural-network trials** with at most 60 epochs and patience 5. The untuned network has at most 200 epochs and patience 15. The readable default is serial execution (`N_JOBS = 1`).
+The procedure keeps **five game-grouped CV folds**, seed **72**, estimator/sampler seeds **42**, and the original full search budgets: **30 trials** for each of three logistic studies, random forest and histogram boosting; **20 neural-network trials** with at most 60 epochs and patience 5. The untuned network has at most 200 epochs and patience 15. The readable default is serial execution (`N_JOBS = 1`). The random-forest search remains **100–500 trees**; its selected value of **500** reached the upper bound, and larger forests were not tested.
 
 The primary model is selected using unrounded mean training-CV log loss. The lag extension then compares the same family and hyperparameters, on identical rows and folds, before final testing. Both planned variants use the same held-out rows. The confusion matrices use the fixed scenario **FP cost 1 / FN cost 3**, giving threshold **0.25**; these costs are assumptions, not estimated user costs.
 
@@ -144,7 +144,7 @@ The notebook writes five useful CSVs to the fixed `data/NewResults/` folder when
 
 ## Completed results
 
-The original full-budget run completed on **28 November 2026** in **14 hours 30 minutes 47 seconds**, with **200 tuning trials**. Its primary model was tuned histogram gradient boosting.
+The original full-budget run completed on **28 November 2026** in **14 hours 30 minutes 47 seconds**, with **200 tuning trials**. Its primary model was tuned histogram gradient boosting. The current analysis excludes one 30-trial model family, so a future full run contains **170 tuning trials** and the retained model-comparison table has **14 candidates**. The primary winner and its reported test results are unchanged. The complete original run remains in `BACKUP1`.
 
 | Held-out variant | Log loss ↓ | ROC AUC ↑ | Average precision ↑ | Brier ↓ |
 |---|---:|---:|---:|---:|
@@ -152,9 +152,9 @@ The original full-budget run completed on **28 November 2026** in **14 hours 30 
 | Primary model without lags | 0.29797 | 0.79034 | 0.31447 | 0.08941 |
 | Planned lag extension | 0.29019 | 0.80677 | 0.34746 | 0.08706 |
 
-`data/FullResult/` preserves the original executed notebook, result tables, test predictions and both fitted models. These are the completed experiment's outputs. The simplified source notebooks have been checked separately; the historical outputs are not presented as a new full training run of the refactored code.
+`data/FullResult/` contains a presentation copy of the completed notebook filtered to the retained model families, the corresponding result tables, test predictions and both fitted models. These are the completed experiment's outputs. The simplified source notebooks have been checked separately; the historical outputs are not presented as a new full training run of the refactored code.
 
-Every original X/y value, game assignment, row order and lag feature was compared with the completed experiment. The frozen result files remain unchanged. A future rerun on another CPU or with different scheduling can still have numerical differences, especially during adaptive hyperparameter search.
+Every original X/y value, game assignment, row order and lag feature was compared with the completed experiment. The retained model scores, test predictions and fitted models remain unchanged; the model-comparison table and notebook presentation were filtered to exclude the removed family. A future rerun on another CPU or with different scheduling can still have numerical differences, especially during adaptive hyperparameter search.
 
 ## Running the project
 
