@@ -1,0 +1,11 @@
+[Event "Test fixture: rated game from the Lichess open database (players anonymised)"]
+[Site "https://lichess.org/fixture10m"]
+[White "Player A"]
+[Black "Player B"]
+[Result "0-1"]
+[WhiteElo "1536"]
+[BlackElo "1524"]
+[TimeControl "600+0"]
+[Termination "Normal"]
+
+1. e4 { [%clk 0:10:00] } 1... e5 { [%clk 0:10:00] } 2. Nf3 { [%clk 0:09:59] } 2... Nc6 { [%clk 0:09:58] } 3. d4 { [%clk 0:09:59] } 3... exd4 { [%clk 0:09:57] } 4. Bc4 { [%clk 0:09:58] } 4... Bb4+ { [%clk 0:09:50] } 5. c3 { [%clk 0:09:57] } 5... dxc3 { [%clk 0:09:49] } 6. bxc3 { [%clk 0:09:56] } 6... Ba5 { [%clk 0:09:40] } 7. O-O { [%clk 0:09:53] } 7... h6 $6 { [%clk 0:09:32] } 8. e5 $2 { [%clk 0:09:50] } 8... d6 $2 { [%clk 0:09:16] } 9. exd6 { [%clk 0:09:46] } 9... cxd6 { [%clk 0:09:09] } 10. Re1+ $2 { [%clk 0:09:45] } 10... Nge7 { [%clk 0:09:06] } 11. Nh4 $2 { [%clk 0:08:53] } 11... O-O { [%clk 0:09:03] } 12. Qc2 $2 { [%clk 0:08:49] } 12... Ne5 { [%clk 0:08:30] } 13. Bb3 { [%clk 0:08:35] } 13... N7c6 { [%clk 0:08:18] } 14. Bxh6 $4 { [%clk 0:08:23] } 14... Qxh4 { [%clk 0:08:04] } 15. Bxg7 { [%clk 0:08:13] } 15... Kxg7 { [%clk 0:07:59] } 0-1

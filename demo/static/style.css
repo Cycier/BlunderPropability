@@ -1,0 +1,431 @@
+/* Stage styles. Everything is sized in rem, and the root size follows the window, so the whole
+   stage scales like a slide on any projector resolution. */
+
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11, 11, 11, 0.10);
+  --white-player: #2a78d6;   /* series 1 */
+  --black-player: #eb6834;   /* series 2 */
+  --good: #0ca30c;
+  --warning: #fab219;
+  --critical: #d03b3b;
+  --shadow: 0 0.4rem 1.6rem rgba(11, 11, 11, 0.07);
+  font-size: clamp(9px, min(1.48vh, 0.835vw), 30px);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d;
+  --surface: #1a1a19;
+  --text-primary: #f0efec;
+  --text-secondary: #c3c2b7;
+  --text-muted: #898781;
+  --grid: #2c2c2a;
+  --axis: #383835;
+  --border: rgba(255, 255, 255, 0.10);
+  --white-player: #3987e5;
+  --black-player: #d95926;
+  --shadow: none;
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; }
+
+body {
+  background: var(--page);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem 1.75rem 1.5rem;
+  overflow: hidden;
+}
+
+/* ---- top bar ---------------------------------------------------------------------------- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  height: 3.25rem;
+  flex: none;
+}
+
+.topbar h1 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.topbar-right { display: flex; align-items: center; gap: 1.25rem; }
+
+.game-facts { color: var(--text-secondary); font-size: 1.05rem; }
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 1.05rem;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.status-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--text-muted); }
+.status[data-kind="live"] .status-dot { background: var(--good); animation: pulse 1.6s ease-in-out infinite; }
+.status[data-kind="warning"] .status-dot { background: var(--warning); }
+.status[data-kind="error"] .status-dot { background: var(--critical); }
+.status[data-kind="done"] .status-dot { background: var(--text-primary); }
+
+@keyframes pulse { 50% { opacity: 0.35; } }
+
+.icon-button {
+  width: 2.5rem; height: 2.5rem;
+  display: grid; place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.icon-button svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.icon-button:hover { color: var(--text-primary); }
+
+/* ---- layout ----------------------------------------------------------------------------- */
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2rem;
+  padding-top: 1rem;
+}
+
+.board-area { display: flex; align-items: flex-start; }
+
+.board-frame {
+  /* A square as tall as the stage allows, but never more than about half the width. */
+  --board-size: min(calc(100vh - 7.5rem), 50vw);
+  width: var(--board-size);
+  height: var(--board-size);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+}
+
+#board { width: 100%; height: 100%; }
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  min-height: 0;
+}
+
+.notice {
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--border);
+  border-left: 0.35rem solid var(--warning);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  font-size: 1.05rem;
+  color: var(--text-primary);
+}
+
+/* ---- player cards with the risk bar ------------------------------------------------------ */
+
+.players { display: flex; flex-direction: column; gap: 0.9rem; flex: none; }
+
+.player {
+  --player-color: var(--white-player);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1rem 1.4rem 0.75rem;
+  box-shadow: var(--shadow);
+  position: relative;
+}
+.player[data-color="black"] { --player-color: var(--black-player); }
+
+/* The player to move gets an accent edge; the other card's bar is held and dimmed. */
+.player::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0.9rem; bottom: 0.9rem;
+  width: 0.35rem;
+  border-radius: 0 0.3rem 0.3rem 0;
+  background: transparent;
+  transition: background 200ms;
+}
+.player.to-move::before { background: var(--player-color); }
+
+.player-head { display: flex; align-items: baseline; gap: 0.7rem; min-width: 0; }
+
+.piece-chip {
+  width: 1.05rem; height: 1.05rem;
+  border-radius: 50%;
+  border: 2px solid var(--text-primary);
+  background: #ffffff;
+  flex: none;
+  align-self: center;
+}
+.player[data-color="black"] .piece-chip { background: #0b0b0b; border-color: var(--text-muted); }
+
+.player-name {
+  font-size: 1.9rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.player-rating { font-size: 1.15rem; color: var(--text-secondary); white-space: nowrap; }
+
+.player-turn {
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.player-clock {
+  font-size: 1.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-width: 5.2rem;
+  text-align: right;
+  color: var(--text-secondary);
+}
+.player.clock-running .player-clock { color: var(--text-primary); }
+
+.risk { display: flex; align-items: center; gap: 1.2rem; margin-top: 0.75rem; }
+
+.risk-track {
+  position: relative;
+  flex: 1;
+  height: 1.5rem;
+  border-radius: 0 4px 4px 0;
+  /* the track is a pale step of the bar's own colour */
+  background: color-mix(in oklab, var(--player-color) 16%, var(--surface));
+}
+
+.risk-fill {
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 0%;
+  border-radius: 0 4px 4px 0;
+  background: var(--player-color);
+  transition: width 350ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 250ms;
+}
+.player.held .risk-fill { opacity: 0.45; }
+/* A bar still showing an older move dims only if the new value takes unusually long to arrive. */
+.player.pending .risk-fill { opacity: 0.45; transition: width 350ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 250ms 700ms; }
+.player.pending .risk-value { color: var(--text-secondary); transition: color 250ms 700ms; }
+
+.risk-average {
+  position: absolute;
+  top: -0.3rem; bottom: -0.3rem;
+  width: 2px;
+  background: var(--text-primary);
+  opacity: 0.55;
+}
+
+.risk-value {
+  font-size: 2.9rem;
+  font-weight: 650;
+  line-height: 1;
+  min-width: 6.2rem;
+  text-align: right;
+  letter-spacing: -0.02em;
+}
+.player.held .risk-value { color: var(--text-secondary); }
+
+.risk-scale {
+  position: relative;
+  height: 1.3rem;
+  margin-top: 0.3rem;
+  /* same width as the track: the value column and its gap are excluded */
+  margin-right: 7.4rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.risk-scale span { position: absolute; top: 0; }
+.risk-scale span:first-child { left: 0; }
+.risk-scale .risk-max { right: 0; }
+.risk-scale .risk-average-label { transform: translateX(-50%); white-space: nowrap; }
+
+/* ---- timeline --------------------------------------------------------------------------- */
+
+.timeline {
+  margin: 0;
+  flex: 1;
+  min-height: 12rem;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.9rem 1.2rem 0.6rem;
+  box-shadow: var(--shadow);
+}
+
+.timeline figcaption { display: flex; align-items: center; gap: 1.5rem; flex: none; }
+.timeline-title { font-size: 1.15rem; font-weight: 600; white-space: nowrap; }
+
+.legend { display: flex; gap: 1.3rem; font-size: 1rem; color: var(--text-secondary); margin-left: auto; min-width: 0; }
+.legend-item { display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap; flex: none; }
+.legend-name { overflow: hidden; text-overflow: ellipsis; max-width: 9rem; }
+.legend-line { flex: none; width: 1.4rem; height: 2px; border-radius: 1px; background: var(--key-color); }
+.legend-dot { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--text-secondary); }
+
+.text-button {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 0.45rem;
+  padding: 0.25rem 0.7rem;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.text-button:hover { color: var(--text-primary); }
+
+.chart { position: relative; flex: 1; min-height: 0; margin-top: 0.4rem; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.chart .baseline { stroke: var(--axis); stroke-width: 1; }
+.chart .average-line { stroke: var(--text-muted); stroke-width: 1; }
+.chart .tick-label { fill: var(--text-muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.chart .axis-title { fill: var(--text-muted); font-size: 0.85rem; }
+.chart .average-label { fill: var(--text-secondary); font-size: 0.85rem; }
+.chart .series-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .series-white { stroke: var(--white-player); }
+.chart .series-black { stroke: var(--black-player); }
+.chart .marker { stroke: var(--surface); stroke-width: 2; }
+.chart .marker.series-white { fill: var(--white-player); }
+.chart .marker.series-black { fill: var(--black-player); }
+.chart .end-label { fill: var(--text-secondary); font-size: 0.95rem; }
+.chart .crosshair { stroke: var(--axis); stroke-width: 1; }
+.chart .empty { fill: var(--text-muted); font-size: 1.05rem; }
+
+.tooltip {
+  position: absolute;
+  top: 0.2rem;
+  pointer-events: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  box-shadow: 0 0.3rem 1rem rgba(11, 11, 11, 0.12);
+  padding: 0.5rem 0.7rem;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  z-index: 3;
+}
+.tooltip-title { color: var(--text-secondary); margin-bottom: 0.25rem; }
+.tooltip-row { display: flex; align-items: center; gap: 0.5rem; }
+.tooltip-key { width: 0.9rem; height: 2px; background: var(--key-color); }
+.tooltip-value { font-weight: 650; color: var(--text-primary); min-width: 2.6rem; }
+.tooltip-name { color: var(--text-secondary); }
+
+.table-view { flex: 1; min-height: 0; overflow: auto; margin-top: 0.5rem; }
+.table-view table { width: 100%; border-collapse: collapse; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.table-view th, .table-view td { padding: 0.25rem 0.6rem; text-align: right; border-bottom: 1px solid var(--grid); }
+.table-view th { color: var(--text-secondary); font-weight: 600; position: sticky; top: 0; background: var(--surface); }
+.table-view th:first-child, .table-view td:first-child { text-align: left; }
+
+/* ---- summary ---------------------------------------------------------------------------- */
+
+.summary { flex: none; }
+.summary-head { display: flex; align-items: baseline; gap: 1rem; margin: 0 0 0.6rem; min-width: 0; }
+.summary-title { font-size: 1.35rem; font-weight: 650; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.summary-note { font-size: 0.95rem; color: var(--text-secondary); white-space: nowrap; margin-left: auto; }
+
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.8rem; }
+
+.tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.8rem 1rem;
+  box-shadow: var(--shadow);
+}
+.tile-label { font-size: 0.95rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-value { font-size: 2.2rem; font-weight: 650; letter-spacing: -0.02em; margin-top: 0.15rem; line-height: 1.1; }
+.tile-value small { font-size: 1.05rem; font-weight: 400; color: var(--text-secondary); letter-spacing: 0; }
+.tile-note { font-size: 0.9rem; color: var(--text-secondary); margin-top: 0.3rem; }
+
+.caption { flex: none; margin: 0; font-size: 0.95rem; color: var(--text-secondary); line-height: 1.4; }
+.caption strong { color: var(--text-primary); font-weight: 600; }
+
+/* ---- setup panel ------------------------------------------------------------------------ */
+
+.setup {
+  width: min(46rem, 92vw);
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  background: var(--surface);
+  color: var(--text-primary);
+  padding: 1.4rem 1.6rem;
+  font-size: 1rem;
+}
+.setup::backdrop { background: rgba(11, 11, 11, 0.35); }
+.setup-head { display: flex; align-items: center; justify-content: space-between; margin: 0; }
+.setup h2 { margin: 0; font-size: 1.5rem; }
+.setup h3 { margin: 1.3rem 0 0.4rem; font-size: 1.05rem; }
+.setup .row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.setup input, .setup select {
+  flex: 1;
+  min-width: 10rem;
+  font: inherit;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--axis);
+  border-radius: 0.45rem;
+  background: var(--page);
+  color: var(--text-primary);
+}
+.setup button:not(.text-button) {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--white-player);
+  border-radius: 0.45rem;
+  background: var(--white-player);
+  color: #ffffff;
+  cursor: pointer;
+}
+.setup button.quiet { background: transparent; color: var(--text-secondary); border-color: var(--axis); }
+.setup .hint { color: var(--text-secondary); font-size: 0.9rem; margin: 0.5rem 0 0; line-height: 1.45; }
+.setup-status { margin: 0 0 0.5rem; color: var(--text-secondary); }
+.setup-message { min-height: 1.4rem; margin: 1rem 0 0; font-weight: 600; }
+.setup-message.error { color: var(--critical); }
+kbd {
+  font: inherit;
+  font-size: 0.85em;
+  border: 1px solid var(--axis);
+  border-radius: 0.3rem;
+  padding: 0.05rem 0.35rem;
+  background: var(--page);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .risk-fill { transition: none; }
+  .status[data-kind="live"] .status-dot { animation: none; }
+}

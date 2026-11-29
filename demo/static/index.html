@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blunder probability, live</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232a78d6'/%3E%3Crect x='3' y='9' width='10' height='3' rx='1' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/vendor/chessground/chessground.base.css">
+  <link rel="stylesheet" href="/static/vendor/chessground/chessground.brown.css">
+  <link rel="stylesheet" href="/static/vendor/chessground/chessground.cburnett.css">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Will the next move be a blunder?</h1>
+    <div class="topbar-right">
+      <span class="game-facts" id="game-facts"></span>
+      <span class="status" id="status" data-kind="idle">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="status-text">Starting</span>
+      </span>
+      <button class="icon-button" id="open-setup" type="button" title="Setup (S)" aria-label="Open setup">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="board-area" aria-label="Chess board">
+      <div class="board-frame">
+        <div id="board" class="cg-wrap"></div>
+      </div>
+    </section>
+
+    <section class="side">
+      <div class="notice" id="notice" hidden></div>
+
+      <div class="players">
+        <article class="player" id="player-black" data-color="black">
+          <div class="player-head">
+            <span class="piece-chip" aria-hidden="true"></span>
+            <span class="player-name">Black</span>
+            <span class="player-rating"></span>
+            <span class="player-turn"></span>
+            <span class="player-clock"></span>
+          </div>
+          <div class="risk">
+            <div class="risk-track" role="img" aria-label="Blunder risk">
+              <div class="risk-fill"></div>
+              <div class="risk-average" title="Average blunder risk"></div>
+            </div>
+            <div class="risk-value">–</div>
+          </div>
+          <div class="risk-scale"><span>0%</span><span class="risk-average-label">average</span><span class="risk-max">50%</span></div>
+        </article>
+
+        <article class="player" id="player-white" data-color="white">
+          <div class="player-head">
+            <span class="piece-chip" aria-hidden="true"></span>
+            <span class="player-name">White</span>
+            <span class="player-rating"></span>
+            <span class="player-turn"></span>
+            <span class="player-clock"></span>
+          </div>
+          <div class="risk">
+            <div class="risk-track" role="img" aria-label="Blunder risk">
+              <div class="risk-fill"></div>
+              <div class="risk-average" title="Average blunder risk"></div>
+            </div>
+            <div class="risk-value">–</div>
+          </div>
+          <div class="risk-scale"><span>0%</span><span class="risk-average-label">average</span><span class="risk-max">50%</span></div>
+        </article>
+      </div>
+
+      <figure class="timeline">
+        <figcaption>
+          <span class="timeline-title">Blunder risk before each move</span>
+          <span class="legend" id="legend"></span>
+          <button class="text-button" id="toggle-table" type="button">Table</button>
+        </figcaption>
+        <div class="chart" id="chart"></div>
+        <div class="table-view" id="table-view" hidden></div>
+      </figure>
+
+      <section class="summary" id="summary" hidden aria-label="Game summary"></section>
+
+      <p class="caption" id="caption"></p>
+    </section>
+  </main>
+
+  <dialog class="setup" id="setup">
+    <form method="dialog" class="setup-head">
+      <h2>Setup</h2>
+      <button class="text-button" value="close">Close</button>
+    </form>
+
+    <section>
+      <h3>Lichess connection</h3>
+      <p class="setup-status" id="setup-connection"></p>
+      <div class="row">
+        <input id="token-input" type="password" placeholder="Lichess API token (lip_…)" autocomplete="off" spellcheck="false">
+        <button type="button" id="token-save">Save token</button>
+        <button type="button" id="token-forget" class="quiet">Forget</button>
+      </div>
+      <p class="hint">The token must belong to one of the two players and allow “Play games with the board API”. Create one at lichess.org/account/oauth/token. A game either player starts then appears here on its own.</p>
+    </section>
+
+    <section>
+      <h3>Follow a game by link</h3>
+      <div class="row">
+        <input id="follow-input" type="text" placeholder="https://lichess.org/abcdefgh" spellcheck="false">
+        <button type="button" id="follow-go">Follow</button>
+      </div>
+    </section>
+
+    <section>
+      <h3>Replay a recorded game</h3>
+      <div class="row">
+        <select id="replay-select"></select>
+        <select id="replay-speed" aria-label="Replay speed">
+          <option value="1">real time</option>
+          <option value="2">2× faster</option>
+          <option value="4">4× faster</option>
+        </select>
+        <button type="button" id="replay-go">Replay</button>
+      </div>
+    </section>
+
+    <section>
+      <h3>Names on screen</h3>
+      <div class="row">
+        <input id="name-player-1" type="text" placeholder="Lichess name of player 1" spellcheck="false">
+        <input id="name-shown-1" type="text" placeholder="Name to show instead">
+      </div>
+      <div class="row">
+        <input id="name-player-2" type="text" placeholder="Lichess name of player 2" spellcheck="false">
+        <input id="name-shown-2" type="text" placeholder="Name to show instead">
+        <button type="button" id="names-apply">Apply</button>
+      </div>
+      <p class="hint">A name follows the player, whichever colour Lichess gives them. Leave the right-hand field empty to show the Lichess name.</p>
+    </section>
+
+    <section>
+      <h3>During the demo</h3>
+      <div class="row">
+        <button type="button" id="stop-game">Stop and show summary</button>
+        <button type="button" id="resume-game" class="quiet">Back to the live game</button>
+        <button type="button" id="clear-stage" class="quiet">Clear the stage</button>
+      </div>
+      <p class="hint keys">Keys: <kbd>S</kbd> setup · <kbd>Shift</kbd>+<kbd>E</kbd> stop and show summary · <kbd>Shift</kbd>+<kbd>R</kbd> back to the live game · <kbd>Z</kbd> bar scale 50% / 100% · <kbd>D</kbd> dark / light · <kbd>T</kbd> table · <kbd>F</kbd> full screen</p>
+    </section>
+
+    <p class="setup-message" id="setup-message" role="status"></p>
+  </dialog>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

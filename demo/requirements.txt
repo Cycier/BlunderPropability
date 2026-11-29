@@ -1,0 +1,10 @@
+# Everything the live demo needs: the team's pinned analysis packages plus the web server.
+-r ../requirements.txt
+
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+httpx==0.29.0
+
+# Tests
+pytest==9.2.0
+pytest-asyncio==1.5.0

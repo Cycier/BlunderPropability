@@ -1,0 +1,4 @@
+# Private to this computer: the Lichess token and recorded games.
+local/
+__pycache__/
+*.py[cod]
