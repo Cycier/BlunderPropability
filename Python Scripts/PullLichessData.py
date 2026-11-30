@@ -23,7 +23,7 @@ GAMES_PER_CONTROL = 30000
 # Limits how many games the pilot run scans.
 MAX_GAMES = 1000000           # 10m took 20 Minutes, limit to 1 million, we only pick 90k here anyways
 # Makes random sampling reproducible between runs.
-SEED = 42
+SEED = 2026
 # Sets the folder where output files will be saved.
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 OUTPUT_DIR = PROJECT_DIR / "data/90kGames"
