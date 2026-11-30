@@ -13,6 +13,7 @@ One row is one position before one player's move, called a **ply**. We keep comp
 Python Scripts/
     PullLichessData.py             Original game collector
     Complexity.py                 Position features and Stockfish labels
+    test_set_checks.py            Bootstrap intervals and extra checks on the test predictions'
 notebooks/
     01_cleaning.ipynb              Clean rows and calculate past-move history
     02_preprocessing.ipynb         Define predictors and split entire games
@@ -26,8 +27,6 @@ stockfish/                        Stockfish binary, licence and authors
 requirements.txt                  Python dependencies
 README.md
 ```
-
-The exact pre-cleanup project is preserved separately at `../BACKUP1/`, including hidden files, Git history, the original 90,000-game pool, old scripts, complete run records and all original results. The active folder keeps the five analysis stages and the data they need. Git history and the existing Python environment remain in the active project.
 
 ## 1. Collect games — PullLichessData.py
 
@@ -155,6 +154,16 @@ The original full-budget run completed on **28 November 2026** in **14 hours 30 
 `data/FullResult/` contains a presentation copy of the completed notebook filtered to the retained model families, the corresponding result tables, test predictions and both fitted models. These are the completed experiment's outputs. The simplified source notebooks have been checked separately; the historical outputs are not presented as a new full training run of the refactored code.
 
 Every original X/y value, game assignment, row order and lag feature was compared with the completed experiment. The retained model scores, test predictions and fitted models remain unchanged; the model-comparison table and notebook presentation were filtered to exclude the removed family. A future rerun on another CPU or with different scheduling can still have numerical differences, especially during adaptive hyperparameter search.
+
+### Extra checks on the test predictions
+
+test_set_checks.py adds the uncertainty and robustness numbers in the report. It only reads the saved predictions; no model is refitted.
+
+bash
+python "Python Scripts/test_set_checks.py" data/FullResult/test_predictions.csv
+
+
+It prints: game-level bootstrap intervals for log loss, average precision and Brier score (1,000 resamples of the 1,800 test games, seed 42), the expected calibration error with 5 % bins, results by time control against each control's own baseline, and precision and recall for cost ratios 2 : 1, 3 : 1 and 5 : 1.
 
 ## Running the project
 
