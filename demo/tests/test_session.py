@@ -94,14 +94,14 @@ async def test_predictions_use_the_clock_known_before_the_move(fake_model, fake_
 
 
 @pytest.mark.asyncio
-async def test_verdicts_stay_hidden_until_the_summary(fake_model, fake_engine):
+async def test_verdicts_are_shown_as_they_arrive(fake_model, fake_engine):
     session = make_session(fake_model, fake_engine)
     begin(session)
     session.apply_state(["e2e4"], 180000, 180000)
     session.apply_state(["e2e4", "e7e5"], 180000, 180000)
     await settle(session)
     assert len(session.verdicts) == 2
-    assert session.to_dict()["verdicts"] == {}
+    assert set(session.to_dict()["verdicts"]) == {"1", "2"}
     assert session.to_dict()["clock"]["running"] == "white"
 
     session.finish("resign", "black")
@@ -296,7 +296,7 @@ async def test_stopping_shows_a_summary_and_resuming_catches_up(fake_model, fake
     await settle(session)
     snapshot = session.to_dict()
     assert snapshot["ply"] == 9 and not snapshot["stopped"] and snapshot["summary"] is None
-    assert snapshot["resultText"] is None and snapshot["verdicts"] == {}
+    assert snapshot["resultText"] is None and set(snapshot["verdicts"]) <= {str(n) for n in range(1, 10)}
     assert [m.uci() for m in session.moves] == moves[:9]
 
     feed(session, steps, 14, start=9)

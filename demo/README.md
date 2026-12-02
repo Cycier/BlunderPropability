@@ -6,6 +6,8 @@ is a blunder, a timeline of that risk, and a summary when the game ends.
 
 Everything for the demo is in this folder. None of the team's scripts or notebooks were changed.
 
+**Trying it for the first time? Follow [QUICKSTART.md](QUICKSTART.md).** This file is the reference.
+
 ## Start it
 
 ```bash
@@ -17,14 +19,14 @@ bash demo/run.sh      # starts the dashboard and opens http://127.0.0.1:8000
 
 1. **One player creates a Lichess API token** at
    `https://lichess.org/account/oauth/token/create?scopes[]=board:play&description=Blunder+demo`
-   and pastes it into the dashboard: press `S`, paste, "Save token". The top right then says
+   and pastes it into the dashboard: press `S`, step 1 "Connect Lichess", paste, "Connect". The top right then says
    "Connected as … Waiting for a game". The token is stored in `demo/local/` and is never
-   committed. This was already done on this Mac for the account used in testing.
+   committed, so every computer needs its own.
 2. **The two players start the game by direct challenge**: on Lichess, open the opponent's
    profile, "Challenge to a game", **3+0**, **Casual**. A lobby or quick-pairing game does not
    work in real time (see "What Lichess allows").
 3. The game appears on the dashboard by itself as soon as it starts. Press `F` for full screen.
-4. To end after four minutes, press `Shift`+`E`: the stage freezes and shows the summary.
+4. To end after four minutes, press `Shift`+`E`: the stage freezes and shows the digest.
    `Shift`+`R` goes back to the live game.
 5. Bring a phone hotspot. If there is no internet at all, press `S` and replay a recorded game.
 
@@ -38,8 +40,8 @@ second dashboard with the same token takes the game away from the first.
 
 | Key | Action |
 |---|---|
-| `S` | Setup panel: token, follow a game by link, replay, names |
-| `Shift`+`E` | Stop and show the summary |
+| `S` | Presenter panel: a checklist before the game (token, names, start, replay), controls during it |
+| `Shift`+`E` | Stop and show the digest |
 | `Shift`+`R` | Back to the live game |
 | `Z` | Bar and chart scale: 50% or 100% (it widens by itself if a value exceeds 50%) |
 | `D` | Dark or light |
@@ -51,12 +53,15 @@ second dashboard with the same token takes the game away from the first.
 - **The bars**: for the player to move, the model's probability that the move they are about to
   play is a blunder, computed before they play it. The other player's bar holds the value from
   their last move, dimmed. The vertical tick marks the average blunder rate (about 12%).
-- **The timeline**: one line per player with the risk before each of their moves.
-- **The summary** (at the end, or after `Shift`+`E`): how many blunders were played, how many
-  the model expected (its probabilities added up), the average predicted risk before blunders
-  compared with all other moves, and how many of the ten riskiest moves were blunders. Blunders
-  are marked on the timeline only now. "Blunder" is the project's definition: a loss of more than
-  200 centipawns, or a missed or allowed forced mate, judged by Stockfish 19 at 100,000 nodes.
+- **The timeline**: one line per player with the risk before each of their moves. A red dot marks
+  a move that turned out to be a blunder, placed on the risk the model gave just before it. The
+  dot appears a moment after the move, once Stockfish has judged it.
+- **The digest** (at the end, or after `Shift`+`E`): the board makes way for the result, the
+  timeline and four figures: how many blunders were played, how many the model expected (its
+  probabilities added up), the average predicted risk before blunders compared with all other
+  moves, and how many of the ten riskiest moves were blunders. "Blunder" is the project's
+  definition: a loss of more than 200 centipawns, or a missed or allowed forced mate, judged by
+  Stockfish 19 at 100,000 nodes.
 
 Expect low numbers early on. The model gives opening moves a risk of 1–3%, so the bars are nearly
 empty for the first ten moves or so and rise as the position gets complicated and the clocks run
@@ -66,25 +71,24 @@ down. Most values stay between 5% and 35%; a blunder at 20% is not a model failu
 
 The dashboard loads `demo/models/team_model.joblib` if it exists, otherwise the stand-in.
 
-**To use the team's model**, install the fitted primary model. If it is not already saved as a
-file, add this at the end of `notebooks/03_pipeline_models.ipynb`:
+**The team's model is installed and comes with the repository.** It is `best_model.joblib` from
+the completed run of 28 November 2026 (`data/FullResult/`, the primary model without lags). Fed
+three games from the team's test set, the dashboard gives exactly the probabilities saved in
+`test_predictions.csv` (131 positions, no difference).
 
-```python
-import joblib
-joblib.dump(best_model, "../data/FullResult/primary_model.joblib")   # the model without lags
-```
+To install another fitted model:
 
 ```bash
-.venv/bin/python -m demo.tools.install_model data/FullResult/primary_model.joblib
+.venv/bin/python -m demo.tools.install_model path/to/model.joblib
 ```
 
 The installer loads the file, checks that the demo can supply every feature the model expects,
 runs a test prediction, and only then copies it into place. It refuses the lag-extension model.
 The file must be saved with the scikit-learn version in `requirements.txt`. Restart the dashboard
-afterwards; "stand-in model" then disappears from the top bar.
+afterwards; the presenter panel (`S`) names the model in use during a game.
 
-**The stand-in** is a small replica built with the team's own code, so the numbers are meaningful
-before the real file arrives. `demo/standin/build_dataset.py` samples 2,400 rated games (800 each
+**The stand-in** is a small replica built with the team's own code. It was used before the real
+file arrived and is only loaded if `team_model.joblib` is missing. `demo/standin/build_dataset.py` samples 2,400 rated games (800 each
 of 1+0, 5+0 and 10+0) from the same Lichess archive with the team's filters and labels them with
 `Complexity.process_pgn`; `demo/standin/train.py` applies the cleaning and preprocessing of the
 notebooks and fits histogram gradient boosting with the hyperparameters the team's search chose.
@@ -106,7 +110,7 @@ labelled games go to `data/standin/`, which Git ignores):
 
 A game with any other time control is scored as a 5+0 game: both time-control dummies are zero
 and `time_left_fraction` is the clock divided by 300 seconds. The real clock seconds still go
-into the model, so time pressure shows. The top bar says "3+0 game, scored as 5+0". Change the
+into the model, so time pressure shows. Change the
 choice with the environment variable `BLUNDER_SCORE_AS` (`60+0`, `300+0` or `600+0`).
 
 ## How it works
@@ -152,8 +156,8 @@ of 7 to 18 ms after Lichess accepts it, and the new probability is on screen aft
 | A takeback | The game is rewound and continues. |
 | No internet at all | `S`, "Replay a recorded game". Every live game of at least ten half-moves is saved in `demo/local/recordings/`. |
 
-`Clear the stage` (in the setup panel) and starting a replay stop following the current game. It
-does not come back by itself; paste its link under "Follow a game by link" to pick it up again.
+`Clear the stage` (in the presenter panel) and starting a replay stop following the current game.
+It does not come back by itself; paste its link under "Start the game" to pick it up again.
 
 ## Rehearsing without a second player
 
@@ -204,6 +208,6 @@ cleared game staying cleared); model loading and installation; and the server en
 | `static/` | The stage page; `static/vendor/chessground` is Lichess's board component (GPL-3.0) |
 | `standin/` | Builds and trains the stand-in model |
 | `tools/` | `install_model`, `fake_lichess`, `play_ai_game`, `screenshot` |
-| `models/` | The stand-in model and, once installed, the team's |
+| `models/` | The team's model (`team_model.joblib`) and the stand-in |
 | `sample_games/` | Three anonymised rated 3+0 games from the Lichess open database, for replay |
 | `local/` | Token and recordings; private to this Mac, ignored by Git |

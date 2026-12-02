@@ -17,6 +17,8 @@ const view = {
   tableOpen: false,
   hoverMove: null,
   boardKey: null,
+  digest: false,
+  namesSaved: false,
 };
 
 const ground = Chessground($("#board"), {
@@ -61,6 +63,12 @@ function svgEl(tag, attributes, parent) {
   return node;
 }
 
+function ratingText(info) {
+  if (!info || !info.rating) return "";
+  const title = info.title ? `${info.title} · ` : "";
+  return `${title}Lichess rating ${info.rating}${info.provisional ? " (provisional)" : ""}`;
+}
+
 function latestPrediction(game, color) {
   for (let index = game.predictions.length - 1; index >= 0; index -= 1) {
     if (game.predictions[index].color === color) return game.predictions[index];
@@ -84,6 +92,12 @@ function render() {
   const snapshot = view.snapshot;
   if (!snapshot) return;
   const game = snapshot.game;
+  // After the game the board has done its job: the digest takes the whole screen.
+  const digest = Boolean(game && game.summary);
+  if (document.body.classList.toggle("digest", digest) !== view.digest) {
+    view.digest = digest;
+    requestAnimationFrame(() => { ground.redrawAll(); renderChart(); });
+  }
   renderStatus(snapshot);
   renderBoard(game);
   for (const color of COLORS) renderPlayer(snapshot, color);
@@ -92,7 +106,7 @@ function render() {
   renderTable(game);
   renderSummary(game);
   renderCaption(snapshot);
-  renderSetupStatus(snapshot);
+  renderPanel(snapshot);
   tickClocks();
 }
 
@@ -133,13 +147,6 @@ function renderStatus(snapshot) {
   $("#status").dataset.kind = kind;
   $("#status-text").textContent = text;
 
-  const facts = [];
-  if (game) {
-    facts.push(game.scoredAs ? `${game.timeControl} game, scored as ${game.scoredAs}` : `${game.timeControl} game`);
-  }
-  if (snapshot.model.standIn) facts.push("stand-in model");
-  $("#game-facts").textContent = facts.join(" · ");
-
   const notice = $("#notice");
   notice.hidden = !snapshot.notice;
   notice.textContent = snapshot.notice || "";
@@ -166,9 +173,10 @@ function renderPlayer(snapshot, color) {
   const fallback = color === "white" ? "White" : "Black";
 
   card.querySelector(".player-name").textContent = info ? info.name : fallback;
-  let rating = "";
-  if (info && info.rating) rating = `${info.title ? info.title + " " : ""}${info.rating}${info.provisional ? "?" : ""}`;
-  card.querySelector(".player-rating").textContent = rating;
+  // a typed name is shown large, with the Lichess name beside it
+  const handle = info && info.lichessName && info.lichessName !== info.name ? `@${info.lichessName}` : "";
+  card.querySelector(".player-handle").textContent = handle;
+  card.querySelector(".player-rating").textContent = ratingText(info);
 
   const live = isLive(game);
   const catchingUp = live && game.catchingUp.includes(color);
@@ -181,9 +189,8 @@ function renderPlayer(snapshot, color) {
   card.classList.toggle("held", live && !toMove && Boolean(prediction));
   card.classList.toggle("pending", toMove && Boolean(prediction) && !current);
   let turnText = "";
-  if (catchingUp) turnText = "catching up after joining";
+  if (catchingUp) turnText = "catching up";
   else if (toMove) turnText = "to move";
-  else if (live && prediction) turnText = "risk on last move";
   card.querySelector(".player-turn").textContent = turnText;
 
   const max = scaleMax(game);
@@ -194,12 +201,9 @@ function renderPlayer(snapshot, color) {
   card.querySelector(".risk-track").setAttribute("aria-label",
     prediction ? `Blunder risk ${percent(prediction.p)}` : "Blunder risk not available yet");
 
-  const averageAt = `${(baseRate / max) * 100}%`;
-  card.querySelector(".risk-average").style.left = averageAt;
-  const averageLabel = card.querySelector(".risk-average-label");
-  averageLabel.style.left = averageAt;
-  averageLabel.textContent = `average ${percent(baseRate)}`;
-  card.querySelector(".risk-max").textContent = percent(max);
+  const average = card.querySelector(".risk-average");
+  average.style.left = `${(baseRate / max) * 100}%`;
+  average.title = `Average blunder risk: ${percent(baseRate)}`;
 }
 
 function tickClocks() {
@@ -221,6 +225,7 @@ function tickClocks() {
 }
 
 function renderLegend(game) {
+  $(".timeline-title").textContent = "Blunder risk before each move";
   const legend = $("#legend");
   legend.replaceChildren();
   for (const color of COLORS) {
@@ -230,7 +235,7 @@ function renderLegend(game) {
     item.append(key, el("span", "legend-name", game ? game[color].name : color === "white" ? "White" : "Black"));
     legend.append(item);
   }
-  if (game && game.summary) {
+  {
     const item = el("span", "legend-item");
     item.append(el("span", "legend-dot"), el("span", "", "blunder"));
     legend.append(item);
@@ -318,18 +323,20 @@ function renderChart() {
       }
     });
 
-    // blunders are only marked once the summary is shown
-    if (game.summary) {
-      for (const p of points) {
-        if (game.verdicts[String(p.ply)] === 1) {
-          svgEl("circle", { class: `marker series-${color}`, cx: x(p.moveNumber), cy: y(p.p), r: 0.3 * unit }, svg);
-        }
-      }
-    }
     const last = points[points.length - 1];
     ends[color] = { x: x(last.moveNumber), y: y(last.p) };
     if (!game.summary) {
       svgEl("circle", { class: `marker series-${color}`, cx: ends[color].x, cy: ends[color].y, r: 0.32 * unit }, svg);
+    }
+  }
+
+  // Blunders are marked as soon as the engine's verdict on the move arrives: a red dot on the
+  // risk the model gave just before that move. Drawn last so they sit on top of both lines.
+  for (const color of COLORS) {
+    for (const p of seriesPoints(game, color)) {
+      if (game.verdicts[String(p.ply)] === 1) {
+        svgEl("circle", { class: "marker blunder", cx: x(p.moveNumber), cy: y(p.p), r: 0.45 * unit }, svg);
+      }
     }
   }
 
@@ -369,7 +376,7 @@ function renderChart() {
       key.style.setProperty("--key-color", `var(--${color}-player)`);
       let name = game[color].name;
       if (point.san) name += `, played ${point.san}`;
-      if (game.summary && game.verdicts[String(point.ply)] === 1) name += " (blunder)";
+      if (game.verdicts[String(point.ply)] === 1) name += " (blunder)";
       row.append(key, el("span", "tooltip-value", percent(point.p)), el("span", "tooltip-name", name));
       tooltip.append(row);
     }
@@ -405,7 +412,6 @@ function renderTable(game) {
   const holder = $("#table-view");
   $("#chart").hidden = view.tableOpen;
   holder.hidden = !view.tableOpen;
-  $("#toggle-table").textContent = view.tableOpen ? "Chart" : "Table";
   if (!view.tableOpen) return;
 
   const table = el("table");
@@ -420,7 +426,7 @@ function renderTable(game) {
     }
     const cell = (p) => {
       if (!p) return "";
-      const blunder = game.summary && game.verdicts[String(p.ply)] === 1 ? " · blunder" : "";
+      const blunder = game.verdicts[String(p.ply)] === 1 ? " · blunder" : "";
       return `${percent(p.p)}${p.san ? ` (${p.san})` : ""}${blunder}`;
     };
     for (const [move, pair] of [...byMove.entries()].sort((a, b) => a[0] - b[0])) {
@@ -432,65 +438,133 @@ function renderTable(game) {
   holder.replaceChildren(table);
 }
 
-function tile(label, value, unitText, note) {
-  const node = el("div", "tile");
-  const valueNode = el("div", "tile-value", value);
-  if (unitText) {
-    valueNode.append(" ", el("small", "", unitText));
-  }
-  node.append(el("div", "tile-label", label), valueNode);
-  if (note) node.append(el("div", "tile-note", note));
+function figure(value, unitText, label, note) {
+  const node = el("div", "figure");
+  const valueNode = el("div", "figure-value", value);
+  if (unitText) valueNode.append(" ", el("small", "", unitText));
+  node.append(valueNode, el("div", "figure-label", label));
+  if (note) node.append(el("div", "figure-note", note));
+  return node;
+}
+
+function digestPlayer(game, color) {
+  const stats = game.summary.players[color];
+  const node = el("div", "digest-player");
+  node.dataset.color = color;
+  const icon = el("span", "piece-icon cg-wrap");
+  const piece = document.createElement("piece");
+  piece.className = `king ${color}`;
+  icon.append(piece);
+  const text = el("div", "digest-player-text");
+  text.append(el("div", "digest-player-name", game[color].name),
+    el("div", "digest-player-meta", [color === "white" ? "White" : "Black", ratingText(game[color])]
+      .filter(Boolean).join(" · ")));
+  const numbers = el("div", "digest-player-numbers");
+  numbers.append(el("strong", "", String(stats.blunders)),
+    ` ${stats.blunders === 1 ? "blunder" : "blunders"} in ${stats.moves} moves · average risk ${percent(stats.meanRisk)}`);
+  text.append(numbers);
+  node.append(icon, text);
   return node;
 }
 
 function renderSummary(game) {
+  const head = $("#digest-head");
   const section = $("#summary");
   const summary = game && game.summary;
+  head.hidden = !summary;
   section.hidden = !summary;
   if (!summary) return;
 
-  const head = el("div", "summary-head");
-  head.append(el("h2", "summary-title", game.resultText || "Game over"),
-    el("span", "summary-note", "Blunder: a move that loses more than 2 pawns (Stockfish)"));
+  const players = el("div", "digest-players");
+  players.append(digestPlayer(game, "white"), digestPlayer(game, "black"));
+  head.replaceChildren(el("h2", "digest-title", game.resultText || "Game over"), players);
 
-  const tiles = el("div", "tiles");
-  const players = summary.players;
-  tiles.append(
-    tile("Blunders played", String(summary.blunders), `of ${summary.moves} moves`,
-      `${game.white.name} ${players.white.blunders} · ${game.black.name} ${players.black.blunders}`),
-    tile("Blunders expected", summary.expectedBlunders.toFixed(1), "",
-      "the model's predicted risks, added up"),
-    tile("Risk before blunders", percent(summary.meanRiskBeforeBlunders), "",
-      `${percent(summary.meanRiskBeforeOtherMoves)} before all other moves`),
-    tile(`${summary.topK} riskiest moves`, String(summary.topKBlunders), "were blunders",
+  const figures = el("div", "figures");
+  figures.append(
+    figure(String(summary.blunders), `of ${summary.moves} moves`, "Blunders played",
+      "moves that lost more than two pawns, judged by Stockfish"),
+    figure(summary.expectedBlunders.toFixed(1), "", "Blunders the model expected",
+      "its predicted risks, added up"),
+    figure(percent(summary.meanRiskBeforeBlunders), `vs ${percent(summary.meanRiskBeforeOtherMoves)}`,
+      "Predicted risk before a blunder", "compared with all other moves"),
+    figure(`${summary.topKBlunders} of ${summary.topK}`, "", "Riskiest moves that were blunders",
       summary.topKByChance === null ? "" : `${summary.topKByChance.toFixed(1)} expected by chance`),
   );
-  section.replaceChildren(head, tiles);
+  section.replaceChildren(figures);
 }
 
 function renderCaption(snapshot) {
   const caption = $("#caption");
   const game = snapshot.game;
-  caption.replaceChildren();
-  if (!game) {
-    const connected = snapshot.connection && snapshot.connection.state === "connected";
-    caption.append(connected
-      ? "Start a 3+0 game on Lichess by challenging your opponent directly (“Challenge a friend”). It appears here the moment it starts."
-      : "Press S to connect a Lichess account or to replay a recorded game.");
-    return;
-  }
-  caption.append(el("strong", "", "How to read it. "),
-    "Each bar is the model's probability that the player's next move is a blunder: a move that loses more than "
-    + "2 pawns of Stockfish evaluation. It is computed before the move is played, from the position, the clocks "
-    + "and the ratings.");
+  caption.hidden = Boolean(game);
+  if (game) return;
+  const connected = snapshot.connection && snapshot.connection.state === "connected";
+  caption.textContent = connected
+    ? "Start a 3+0 game on Lichess by challenging your opponent directly. It appears here the moment it starts."
+    : "Press S to connect a Lichess account or to replay a recorded game.";
 }
 
-function renderSetupStatus(snapshot) {
+// The presenter panel: a checklist until a game is on stage, then status and controls.
+function setStatus(id, kind, text) {
+  const node = $(id);
+  node.dataset.kind = kind;
+  node.textContent = text;
+}
+
+function renderPanel(snapshot) {
+  const game = snapshot.game;
   const connection = snapshot.connection || {};
-  const text = connection.state === "connected"
-    ? `Connected as ${connection.user}.`
-    : connection.message || "Not connected.";
-  $("#setup-connection").textContent = text;
+  const connected = connection.state === "connected";
+  const controlling = Boolean(game);
+  const panel = $("#setup");
+  panel.classList.toggle("controlling", controlling);
+  $("#panel-control").hidden = !controlling;
+
+  const connectionText = connected ? `Connected as ${connection.user}` : connection.message || "Not connected";
+  $("#setup-connection").textContent = connectionText;
+  $("#token-forget").hidden = !connected;
+  $("#start-status").textContent = game ? "A game is on stage"
+    : connected ? "Waiting for a game to start…" : "Connect Lichess first, or replay a recorded game";
+
+  const done = { connect: connected, names: view.namesSaved, start: Boolean(game) };
+  let current = null;
+  for (const name of ["connect", "names", "start"]) {
+    const step = $(`#step-${name}`);
+    step.classList.toggle("done", done[name]);
+    const isCurrent = !controlling && !done[name] && current === null && name !== "names";
+    if (isCurrent) current = name;
+    step.classList.toggle("current", isCurrent);
+  }
+
+  if (!controlling) {
+    $("#panel-title").textContent = "Get ready";
+    const count = Object.values(done).filter(Boolean).length;
+    $("#panel-progress").textContent = `${count} of 3 done`;
+    return;
+  }
+
+  $("#panel-title").textContent = "Controls";
+  $("#panel-progress").textContent = `${game.white.name} vs ${game.black.name}`;
+  setStatus("#st-lichess", connected ? "good" : connection.state === "error" ? "error" : "idle",
+    connected ? connection.user : game.source === "replay" ? "Not needed for a replay" : connectionText);
+  const live = isLive(game);
+  let gameKind = "good";
+  let gameText = `Live, move ${Math.floor(game.ply / 2) + 1}`;
+  if (game.over) { gameKind = "idle"; gameText = "Finished"; }
+  else if (game.stopped) { gameKind = "idle"; gameText = "Stopped, digest shown"; }
+  else if (snapshot.feed !== "ok") { gameKind = "warning"; gameText = snapshot.feed === "lost" ? "Not followed any more" : "Reconnecting…"; }
+  else if (game.source === "replay") gameText = `Replay, move ${Math.floor(game.ply / 2) + 1}`;
+  else if (game.source === "lichess-delayed") { gameKind = "warning"; gameText = "Live, 3 moves behind"; }
+  setStatus("#st-game", gameKind, gameText);
+  const scored = game.scoredAs ? `, ${game.timeControl} scored as ${game.scoredAs}` : "";
+  setStatus("#st-model", snapshot.model.standIn ? "warning" : "good",
+    `${snapshot.model.standIn ? "Stand-in" : "Team model"}${scored}`);
+
+  $("#stop-game").disabled = !live;
+  $("#resume-game").disabled = !game.stopped;
+  const dark = document.documentElement.dataset.theme === "dark";
+  $("#theme-light").setAttribute("aria-pressed", String(!dark));
+  $("#theme-dark").setAttribute("aria-pressed", String(dark));
 }
 
 // ---- server connection ----------------------------------------------------------------------
@@ -554,7 +628,23 @@ async function openSetup() {
       if (!field.value) field.value = game[color].lichessName;
     });
   }
-  if (!$("#setup").open) $("#setup").showModal();
+  if (!$("#setup").open) {
+    // open the step that needs attention; during a game everything under "More" starts closed
+    const steps = [...document.querySelectorAll(".step")];
+    const target = game ? null : steps.find((step) => step.classList.contains("current"));
+    for (const step of steps) step.open = step === target;
+    $("#setup").showModal();
+  }
+}
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  render();
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
 }
 
 function stopDemo() {
@@ -567,7 +657,6 @@ function resumeDemo() {
 
 function wireControls() {
   $("#open-setup").addEventListener("click", openSetup);
-  $("#toggle-table").addEventListener("click", () => { view.tableOpen = !view.tableOpen; render(); });
 
   $("#token-save").addEventListener("click", () => run(async () => {
     const result = await call("POST", "/api/token", { token: $("#token-input").value });
@@ -581,9 +670,18 @@ function wireControls() {
     await call("POST", "/api/replay", { name: $("#replay-select").value, speed: Number($("#replay-speed").value) });
     $("#setup").close();
   }, ""));
-  $("#names-apply").addEventListener("click", () => run(() => call("POST", "/api/names", {
-    names: [1, 2].map((row) => ({ player: $(`#name-player-${row}`).value, shown: $(`#name-shown-${row}`).value })),
-  }), "Names updated."));
+  $("#names-apply").addEventListener("click", () => run(async () => {
+    const names = [1, 2].map((row) => ({ player: $(`#name-player-${row}`).value, shown: $(`#name-shown-${row}`).value }));
+    await call("POST", "/api/names", { names });
+    view.namesSaved = names.some((item) => item.player.trim() && item.shown.trim());
+    $("#names-status").textContent = view.namesSaved
+      ? names.filter((item) => item.shown.trim()).map((item) => item.shown.trim()).join(" and ")
+      : "Optional. Otherwise the Lichess names are shown.";
+    render();
+  }, "Names saved."));
+  $("#theme-light").addEventListener("click", () => setTheme("light"));
+  $("#theme-dark").addEventListener("click", () => setTheme("dark"));
+  $("#go-fullscreen").addEventListener("click", () => { $("#setup").close(); toggleFullscreen(); });
   $("#stop-game").addEventListener("click", () => run(async () => {
     await stopDemo();
     $("#setup").close();
@@ -611,14 +709,8 @@ function wireControls() {
     if (key === "s") openSetup();
     else if (key === "z") { view.fullScale = !view.fullScale; render(); }
     else if (key === "t") { view.tableOpen = !view.tableOpen; render(); }
-    else if (key === "d") {
-      const root = document.documentElement;
-      root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
-      render();
-    } else if (key === "f") {
-      if (document.fullscreenElement) document.exitFullscreen();
-      else document.documentElement.requestFullscreen().catch(() => {});
-    }
+    else if (key === "d") setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+    else if (key === "f") toggleFullscreen();
   });
 }
 

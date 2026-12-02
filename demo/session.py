@@ -536,8 +536,8 @@ class GameSession:
                 "asOf": int(self.clock_as_of * 1000),
             },
             "predictions": predictions,
-            # Verdicts stay off the stage during the game; they appear with the summary.
-            "verdicts": {str(ply): v["y"] for ply, v in self.verdicts.items()} if self.summary else {},
+            # Verdicts go on stage as they arrive, so a blunder is marked right after it is played.
+            "verdicts": {str(ply): v["y"] for ply, v in self.verdicts.items()},
             "summary": self.summary,
         }
 
