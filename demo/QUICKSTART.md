@@ -13,7 +13,7 @@ In the project folder:
 
 ```bash
 git fetch
-git checkout frontend
+git checkout demo
 ```
 
 ## 2. Set it up (once)
