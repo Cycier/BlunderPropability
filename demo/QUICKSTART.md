@@ -1,11 +1,12 @@
 # Try the live dashboard in ten minutes
 
 The dashboard follows a chess game and shows, for each player, the model's probability that
-their next move is a blunder. This page gets it running on your own Mac. The full reference is
-[README.md](README.md).
+their next move is a blunder. This page gets it running on your own computer: Windows, Linux or
+Mac. The full reference is [README.md](README.md).
 
-You need a Mac with [Homebrew](https://brew.sh). The page was checked in Chrome. The setup script
-does not support Windows or Linux.
+You need **Python 3.12** (exactly 3.12: the model file was saved with it) and Git. Get Python
+from [python.org/downloads](https://www.python.org/downloads/), or on a Mac with
+`brew install python@3.12`. The page was checked in Chrome.
 
 ## 1. Get the code
 
@@ -18,27 +19,33 @@ git checkout demo
 
 ## 2. Set it up (once)
 
-```bash
-bash demo/setup.sh
-```
+| | Command |
+|---|---|
+| Windows | `py -3.12 demo\setup.py` |
+| Linux | `python3.12 demo/setup.py` |
+| Mac | `python3.12 demo/setup.py` |
 
-This installs Stockfish 19 and Python 3.12 through Homebrew and creates a `.venv` with the
-packages. It takes a few minutes. It is finished when it prints:
+This creates a `.venv` folder with the packages and makes sure Stockfish 19 is there. If it is
+not, the script downloads the official build (about 80 MB) into `demo/local/`. It takes a few
+minutes. It is finished when it prints:
 
 ```
-Engine:  Stockfish 19
+Engine:  Stockfish 19 by the Stockfish developers (see AUTHORS file)
+Python:  3.12.x
 Model:   the team's model is installed
-Setup finished.
+
+Setup finished. Start the dashboard with:  python demo/run.py
 ```
 
 ## 3. Start it
 
-```bash
-bash demo/run.sh
-```
+| | Command |
+|---|---|
+| Windows | `py demo\run.py` |
+| Linux, Mac | `python3 demo/run.py` |
 
-The dashboard opens in the browser at `http://127.0.0.1:8000`. To stop it, press `Ctrl`+`C` in
-the terminal.
+The dashboard opens in the browser at `http://127.0.0.1:8000` after a few seconds. To stop it,
+press `Ctrl`+`C` in the terminal.
 
 ## 4. Watch a recorded game (no Lichess account needed)
 
@@ -78,9 +85,14 @@ time, and the dashboard then runs three moves behind and says so.
 
 | What you see | What to do |
 |---|---|
-| `Run 'bash demo/setup.sh' first.` | Step 2 was skipped or failed. Run it again and read its last lines. |
-| `Homebrew is needed` | Install Homebrew from brew.sh, then run the setup again. |
-| A warning that Stockfish is not version 19 | The dashboard still runs, but the numbers differ slightly from the report. Run `brew upgrade stockfish`. |
+| `This needs Python 3.12` | Install Python 3.12 and run the setup with it, as in step 2. A newer Python cannot load the model file. |
+| `py` or `python3.12` is not found | Python 3.12 is not installed, or on Windows it was installed without the "py launcher". Reinstall it from python.org with the default options. |
+| `Could not create the virtual environment` (Linux) | Run `sudo apt install python3.12-venv`, then the setup again. |
+| `The download failed` | The script prints the link. Download the file in a browser, unpack it, and set the environment variable `STOCKFISH_PATH` to the program inside. Then run the setup again. |
+| `Run the setup first` | Step 2 was skipped or failed. Run it again and read its last lines. |
 | "The dashboard is already running" | One is still open from before. Use that one, or stop it in its terminal with `Ctrl`+`C`. |
 | The game does not appear | Check that the top right says "Connected as …" with the name of one of the two players. Otherwise paste the game's link under "Start the game". |
 | The bars stay near zero | That is normal for the first ten moves or so. Opening moves get 1–3%. |
+
+The setup was run on a Mac. On Windows and Linux it has not been tried yet, so if a step fails,
+send the group what the terminal printed.

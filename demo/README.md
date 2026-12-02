@@ -10,10 +10,20 @@ Everything for the demo is in this folder. None of the team's scripts or noteboo
 
 ## Start it
 
+On Windows, Linux or Mac, with Python 3.12 installed:
+
 ```bash
-bash demo/setup.sh    # once: Stockfish 19, Python 3.12, a .venv with the packages
-bash demo/run.sh      # starts the dashboard and opens http://127.0.0.1:8000
+python3.12 demo/setup.py   # once: a .venv with the packages, and Stockfish 19 (downloaded if missing)
+python3 demo/run.py        # starts the dashboard and opens http://127.0.0.1:8000
 ```
+
+On Windows the commands are `py -3.12 demo\setup.py` and `py demo\run.py`. On a Mac with
+Homebrew, `bash demo/setup.sh` and `bash demo/run.sh` do the same and install Python and
+Stockfish through Homebrew.
+
+The engine is looked for in this order: the environment variable `STOCKFISH_PATH`, a download in
+`demo/local/stockfish/`, the Linux build in the repository's `stockfish/` folder (Linux on x86-64
+only), then `stockfish` on the system.
 
 ## Demo-day checklist
 
@@ -176,7 +186,7 @@ nothing about the model: nobody rated 1500 plays random moves.
 ## Tests
 
 ```bash
-.venv/bin/python -m pytest demo/tests -m "not slow"    # 54 tests, about 50 seconds
+.venv/bin/python -m pytest demo/tests -m "not slow"    # 65 tests, about 50 seconds
 .venv/bin/python -m pytest demo/tests -m slow          # 3 tests with real Stockfish, about 40 seconds
 ```
 
@@ -197,6 +207,9 @@ cleared game staying cleared); model loading and installation; and the server en
 - One game is a small sample. The summary can look unimpressive even when the model is well
   calibrated; the test-set results in the report are the evidence, the demo is the illustration.
 - The stage page is checked in Chrome at 1920×1080, 1440×900 and 1280×720.
+- Everything was run on a Mac. `setup.py` and `run.py` are written for Windows and Linux too, and
+  the Stockfish download and unpacking were tested with the real Windows and Mac files, but the
+  dashboard itself has not been started on Windows or Linux yet.
 
 ## Files
 
@@ -207,7 +220,8 @@ cleared game staying cleared); model loading and installation; and the server en
 | `sources/` | Lichess and replay inputs |
 | `static/` | The stage page; `static/vendor/chessground` is Lichess's board component (GPL-3.0) |
 | `standin/` | Builds and trains the stand-in model |
+| `setup.py`, `run.py` | Setup and start on any system; `setup.sh` and `run.sh` are the Homebrew versions for a Mac |
 | `tools/` | `install_model`, `fake_lichess`, `play_ai_game`, `screenshot` |
 | `models/` | The team's model (`team_model.joblib`) and the stand-in |
 | `sample_games/` | Three anonymised rated 3+0 games from the Lichess open database, for replay |
-| `local/` | Token and recordings; private to this Mac, ignored by Git |
+| `local/` | Token, recordings and a downloaded Stockfish; private to this computer, ignored by Git |

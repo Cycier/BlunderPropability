@@ -8,6 +8,7 @@ import argparse
 import asyncio
 import logging
 import math
+import mimetypes
 import os
 import socket
 from contextlib import asynccontextmanager
@@ -27,6 +28,11 @@ from .sources.replay import ReplaySource
 from .stage import Stage
 
 log = logging.getLogger("demo")
+
+# Windows takes file types from its registry, where .js is sometimes plain text; browsers then
+# refuse to run the page's scripts.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
 
 HEARTBEAT_SECONDS = 15
 NO_LICHESS = "The dashboard was started without Lichess (--no-lichess)."
@@ -284,7 +290,8 @@ def main():
     args = parser.parse_args()
 
     with socket.socket() as probe:   # fail clearly before starting engines if the port is taken
-        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if os.name != "nt":   # on Windows this option would let the probe share a port in use
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             probe.bind((args.host, args.port))
         except OSError:
